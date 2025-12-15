@@ -21,9 +21,9 @@
         <div class="row g-3">
 
             <div class="col-md-6">
-                <label class="form-label fw-semibold">Patient</label>
+                <label class="form-label fw-semibold">Pet</label>
                 <select name="PetId" class="form-select" required>
-                    <option value="">Select patient...</option>
+                    <option value="">Select pet...</option>
                     @if (pets != null)
                     {
                         foreach (var p in pets)
@@ -31,9 +31,9 @@
                             if (p.PetId == Model.PetId)
                             {
                                 <option value="@p.PetId" selected>
-                                    @p.Name (@p.Owner.FullName)
+                                    @p.Name -  @p.PetCode (@p.Owner.FullName)
                                 </option>
-                            }
+                            }   
                             else
                             {
                                 <option value="@p.PetId">

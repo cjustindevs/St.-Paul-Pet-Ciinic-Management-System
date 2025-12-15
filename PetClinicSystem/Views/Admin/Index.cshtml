@@ -26,7 +26,7 @@
             </div>
         </div>
 
-        <!-- TOTAL PATIENTS -->
+        <!-- TOTAL PET -->
         <div class="col-md-3">
             <div class="card shadow-sm p-3 rounded-4 border-0">
                 <div class="d-flex align-items-center">
@@ -35,7 +35,7 @@
                     </div>
 
                     <div>
-                        <div class="text-secondary small">Total Patients</div>
+                        <div class="text-secondary small">Total Pets</div>
                         <div class="fw-bold fs-4">@ViewBag.TotalPatients</div>
                     </div>
                 </div>
@@ -123,11 +123,11 @@
             </div>
         </div>
 
-        <!-- RECENT PATIENTS -->
+        <!-- RECENT PETS -->
         <div class="col-lg-4">
             <div class="card p-4 shadow-sm rounded-4 border-0">
 
-                <h5 class="fw-bold mb-3">Recent Patients</h5>
+                <h5 class="fw-bold mb-3">Recent Pets</h5>
 
                 @foreach (var p in ViewBag.RecentPatients)
                 {
@@ -141,7 +141,7 @@
                 }
 
                 <a href="/Pets/Index" class="btn btn-outline-primary w-100 mt-3 rounded-3">
-                    View All Patients
+                    View All Pet
                 </a>
 
             </div>

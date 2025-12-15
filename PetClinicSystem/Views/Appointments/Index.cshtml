@@ -17,134 +17,89 @@
 
 <div class="container py-4">
 
+    <!-- HEADER -->
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h3 class="fw-bold">Appointments</h3>
 
-        <!-- SUCCESS TOAST -->
-        @if (TempData["Success"] != null)
-        {
-            <script>
-                window.onload = function () {
-                    if (window.showSuccessToast) {
-                        showSuccessToast("@TempData["Success"]");
-                    }
-                }
-            </script>
-        }
-
-        <!-- SEARCH + NEW BUTTON -->
         <div class="d-flex gap-2">
             <input id="searchBox"
                    type="text"
                    class="form-control"
                    placeholder="Search appointments..."
-                   style="max-width: 250px;"
-                   value="@(ViewBag.Search ?? "")" />
+                   style="max-width: 250px;" />
 
-            <button class="btn btn-outline-secondary" type="button" onclick="applySearch()">
-                Search
-            </button>
+            <button class="btn btn-outline-secondary" onclick="applySearch()">Search</button>
 
-            <button class="btn btn-success"
-                    onclick="loadCreate()">
+            <button class="btn btn-success" onclick="loadCreate()">
                 <i class="fa-solid fa-plus"></i> New Appointment
             </button>
         </div>
     </div>
 
-    <!-- APPOINTMENT LIST -->
-    <div class="row g-3">
+    <!-- NAV TABS -->
+    <ul class="nav nav-tabs mb-4" id="apptTabs">
+        <li class="nav-item">
+            <a class="nav-link active" onclick="showTab('allTab', this)">All</a>
+        </li>
 
-        @foreach (var appt in Model)
-        {
-            string slotStart = appt.Slot?.StartTime.ToString(@"hh\:mm") ?? "";
-            string slotEnd = appt.Slot?.EndTime.ToString(@"hh\:mm") ?? "";
+        <li class="nav-item">
+            <a class="nav-link" onclick="showTab('confirmedTab', this)">Confirmed</a>
+        </li>
 
-            <div class="col-12">
-                <div class="card shadow-sm border-0 rounded-4 p-3 appointment-card">
-                    <div class="row g-0">
+       @if (role != 0)   
+{
+    <li class="nav-item">
+        <a class="nav-link" onclick="showTab('reportsTab', this)">Reports</a>
+    </li>
+}
 
-                        <!-- TIME SECTION -->
-                        <div class="col-md-2 d-flex flex-column align-items-center justify-content-center border-end">
-                            <h5 class="fw-bold text-success mb-0">
-                                @(appt.Slot != null ? $"{slotStart} - {slotEnd}" : "No Slot")
-                            </h5>
-                            <small class="text-secondary">
-                                @appt.ScheduleDateOld?.ToString("MMM dd, yyyy")
-                            </small>
-                        </div>
+    </ul>
 
-                        <!-- MAIN INFO -->
-                        <div class="col-md-7 px-4">
-                            <h5 class="fw-bold mb-1">@appt.Pet?.Name</h5>
-                            <div class="text-secondary small">
-                                @appt.Pet?.Species - @appt.Pet?.Breed
-                            </div>
+    <!-- TAB: ALL (Urgent pinned first, excluding confirmed) -->
+    <div id="allTab" class="tab-section">
 
-                            <div class="mt-3">
-                                <h6 class="fw-semibold mb-0">Owner</h6>
-                                <span class="text-secondary">
-                                    @appt.Pet?.Owner?.FullName • @appt.Pet?.Owner?.PhoneNumber
-                                </span>
-                            </div>
-
-                            <div class="mt-3">
-                                <h6 class="fw-semibold mb-0">Assigned Staff</h6>
-                                <span class="text-secondary">
-                                    @appt.Staff?.FullName
-                                </span>
-                            </div>
-                        </div>
-
-                        <!-- STATUS & ACTIONS -->
-                        <div class="col-md-3 d-flex flex-column align-items-end justify-content-between">
-
-                            <!-- STATUS BADGE -->
-                            <div>
-                                @switch (appt.Status?.ToLower())
-                                {
-                                    case "confirmed":
-                                        <span class="badge bg-primary rounded-pill px-3 py-2">Confirmed</span>
-                                        break;
-                                    case "pending":
-                                        <span class="badge bg-secondary rounded-pill px-3 py-2">Pending</span>
-                                        break;
-                                    case "urgent":
-                                        <span class="badge bg-danger rounded-pill px-3 py-2">Urgent</span>
-                                        break;
-                                    case "completed":
-                                        <span class="badge bg-success rounded-pill px-3 py-2">Completed</span>
-                                        break;
-                                    default:
-                                        <span class="badge bg-dark rounded-pill px-3 py-2">@appt.Status</span>
-                                        break;
-                                }
-                            </div>
-
-                            <!-- BUTTONS -->
-                            <div class="d-flex gap-2 mt-3">
-                                <button class="btn btn-outline-success"
-                                        onclick="loadView(@appt.ScheduleId)">
-                                    View
-                                </button>
-
-                                @if (role == 1 || role == 2)
-                                {
-                                    <button class="btn btn-outline-primary"
-                                            onclick="loadEdit(@appt.ScheduleId)">
-                                        Edit
-                                    </button>
-                                }
-                            </div>
-
-                        </div>
-
-                    </div>
-                </div>
-            </div>
-        }
+        <div class="row g-3">
+            @foreach (var appt in Model
+                        .Where(x => x.Status?.ToLower() != "confirmed")
+                        .OrderByDescending(x => x.Status?.ToLower() == "urgent")
+                        .ThenBy(x => x.ScheduleDateOld)
+                        .ThenBy(x => x.Slot.StartTime))
+            {
+                @Html.Partial("_AppointmentCard", appt)
+            }
+        </div>
 
     </div>
+
+    <!-- TAB: CONFIRMED -->
+    <div id="confirmedTab" class="tab-section" style="display:none;">
+        <div class="row g-3">
+            @foreach (var appt in Model.Where(x => x.Status?.ToLower() == "confirmed"))
+            {
+                @Html.Partial("_AppointmentCard", appt)
+            }
+        </div>
+    </div>
+
+    <!-- TAB: REPORTS -->
+    <div id="reportsTab" class="tab-section" style="display:none;">
+
+        <h4 class="fw-bold mb-3">Reports</h4>
+
+        <div class="row">
+            <div class="col-md-6">
+                <h6 class="fw-semibold">Appointments Per Day</h6>
+                <canvas id="chartAppointments"></canvas>
+            </div>
+
+            <div class="col-md-6">
+                <h6 class="fw-semibold">Service Popularity</h6>
+                <canvas id="chartServices"></canvas>
+            </div>
+        </div>
+
+    </div>
+
 </div>
 
 <!-- MODALS -->
@@ -166,105 +121,100 @@
     </div>
 </div>
 
+
 @section Scripts {
-    <style>
-        .time-slot {
-            padding: 8px 12px;
-            border-radius: 6px;
-            border: 1px solid #ccc;
-            cursor: pointer;
-            min-width: 75px;
-            text-align: center;
-            user-select: none;
-            transition: 0.2s;
-            font-weight: 500;
-        }
 
-            .time-slot:hover {
-                background: #f3f3f3;
-            }
+    <!-- ChartJS -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-            .time-slot.selected {
-                background: #198754;
-                color: white;
-                border-color: #198754;
-            }
-    </style>
+    <!-- Unified Appointment Logic -->
+    <script src="~/js/appointments.js"></script>
 
     <script>
+        // =========================================
+        // SEARCH - simple page reload with query
+        // =========================================
+        function applySearch() {
+            const term = document.getElementById("searchBox").value;
+            window.location.href = "/Appointments/Index?search=" + encodeURIComponent(term);
+        }
 
-        // --------------------------------------------------------------------
-        //  MAIN MODAL LOADERS
-        // --------------------------------------------------------------------
+        // =========================================
+        // TAB CONTROL
+        // =========================================
+        function showTab(id, el) {
+            document.querySelectorAll('.tab-section').forEach(sec => sec.style.display = 'none');
+            document.getElementById(id).style.display = 'block';
 
+            document.querySelectorAll('#apptTabs .nav-link').forEach(a => a.classList.remove('active'));
+            el.classList.add('active');
+
+            if (id === "reportsTab")
+                loadReports();
+        }
+
+        // =========================================
+        // MODAL LOADERS (Dynamic Partial Views)
+        // =========================================
         function loadCreate() {
-            $("#createModalContent").load('/Appointments/Create', function () {
-                new bootstrap.Modal(document.getElementById("createModal")).show();
-            });
-        }
-
-        function loadEdit(id) {
-            $("#editModalContent").load(`/Appointments/Edit/${id}`, function () {
-                new bootstrap.Modal(document.getElementById("editModal")).show();
-            });
-        }
-
-        function loadView(id) {
-            $("#viewModalContent").load(`/Appointments/ViewAppointment/${id}`, function () {
-                new bootstrap.Modal(document.getElementById("viewModal")).show();
-            });
-        }
-
-
-        // --------------------------------------------------------------------
-        //  CREATE APPOINTMENT — TIME SLOT ENGINE
-        // --------------------------------------------------------------------
-
-        // Because modal loads dynamically, we use delegated events
-        $(document).on("change", "#appointmentDate, #serviceDropdown", function () {
-
-            let date = $("#appointmentDate").val();
-            let serviceId = $("#serviceDropdown").val();
-
-            if (date && serviceId) {
-                loadTimeGrid(date, serviceId);
-            }
-        });
-
-        function loadTimeGrid(date, serviceId) {
-
-            if (!$("#timeGrid").length) return; // Modal not loaded yet
-
-            $("#timeGrid").html("<div class='small text-muted'>Loading…</div>");
-            $("#selectedSlotId").val("");
-
-            $.get("/Appointments/GetValidStartTimes",
-                { date: date, serviceId: serviceId },
-                function (slots) {
-
-                    $("#timeGrid").empty();
-
-                    if (!slots || slots.length === 0) {
-                        $("#timeGrid").html("<div class='text-danger small'>No available times</div>");
-                        return;
-                    }
-
-                    slots.forEach(s => {
-                        let slotBtn = $(`<div class='time-slot'>${s.start}</div>`);
-                        slotBtn.data("slotId", s.slotId);
-
-                        slotBtn.on("click", function () {
-                            $(".time-slot").removeClass("selected");
-                            $(this).addClass("selected");
-
-                            $("#selectedSlotId").val($(this).data("slotId"));
-                        });
-
-                        $("#timeGrid").append(slotBtn);
-                    });
-                }
+            $("#createModalContent").load("/Appointments/Create", () =>
+                new bootstrap.Modal("#createModal").show()
             );
         }
 
+        function loadEdit(id) {
+            $("#editModalContent").load("/Appointments/Edit/" + id, () =>
+                new bootstrap.Modal("#editModal").show()
+            );
+        }
+
+        function loadView(id) {
+            $("#viewModalContent").load("/Appointments/ViewAppointment/" + id, () =>
+                new bootstrap.Modal("#viewModal").show()
+            );
+        }
+
+        // =========================================
+        // REPORT CHARTS
+        // =========================================
+        let chartsDrawn = false;
+
+        function loadReports() {
+            if (chartsDrawn) return;
+            chartsDrawn = true;
+
+            // Appointments per day
+            new Chart(document.getElementById("chartAppointments"), {
+                type: "bar",
+                data: {
+                    labels: @Json.Serialize(
+                                            Model.Where(a => a.ScheduleDateOld.HasValue)
+                                                      .GroupBy(a => a.ScheduleDateOld.Value.ToString("MMM dd"))
+                                                      .Select(g => g.Key)
+                                    ),
+                datasets: [{
+                    label: "Appointments",
+                    data: @Json.Serialize(
+                                                Model.Where(a => a.ScheduleDateOld.HasValue)
+                                                          .GroupBy(a => a.ScheduleDateOld.Value)
+                                                          .Select(g => g.Count())
+                                        ),
+                    backgroundColor: "#0d6efd"
+                }]
+            }
+        });
+
+            // Service popularity
+            new Chart(document.getElementById("chartServices"), {
+                type: "pie",
+                data: {
+                    labels: @Json.Serialize(Model.Select(a => a.ServiceName).Distinct()),
+                    datasets: [{
+                        data: @Json.Serialize(Model.GroupBy(a => a.ServiceName).Select(g => g.Count())),
+                        backgroundColor: ["#0d6efd", "#198754", "#ffc107", "#dc3545", "#6f42c1"]
+                    }]
+                }
+            });
+        }
     </script>
 }

@@ -1,5 +1,4 @@
-﻿// Bootstrap 5 compatibility for old jQuery `.modal()` calls
-// This lets us keep using $("#...").modal("show") even though Bootstrap 5
+﻿// This lets us keep using $("#...").modal("show") even though Bootstrap 5
 // removed the jQuery plugin.
 (function ($, bootstrap) {
     if (!$ || !bootstrap) return;

@@ -12,11 +12,14 @@ namespace PetClinicSystem.Models
         [Column("pet_id")]
         public int PetId { get; set; }
 
+        [Column("pet_code")]
+        public string PetCode { get; set; } = string.Empty;
+
         [Column("owner_id")]
         public int OwnerId { get; set; }
 
         [ForeignKey("OwnerId")]
-        [ValidateNever]                 // 👈 add this
+        [ValidateNever]
         public Owner? Owner { get; set; }
 
         [Column("name")]
@@ -43,4 +46,5 @@ namespace PetClinicSystem.Models
         [Column("medical_history")]
         public string MedicalHistory { get; set; } = string.Empty;
     }
+
 }

@@ -51,11 +51,6 @@
             <i class="fa-solid fa-file-excel me-1"></i> Export Excel
         </button>
 
-        <button class="btn btn-outline-danger"
-                onclick="exportPDF()">
-            <i class="fa-solid fa-file-pdf me-1"></i> Export PDF
-        </button>
-
     </div>
 
     <!-- ===================== RESULTS ===================== -->
@@ -101,52 +96,137 @@
 
 <!-- ===================== JS LOGIC ===================== -->
 <script>
+    (function () {
+        // Debounce helper
+        function debounce(fn, wait) {
+            let t;
+            return function () {
+                clearTimeout(t);
+                const args = arguments;
+                t = setTimeout(() => fn.apply(this, args), wait);
+            };
+        }
 
-    // -------------------------------
-    // AUTO-COMPLETE SEARCH
-    // -------------------------------
-    $("#searchHistory").on("input", function () {
-        let query = $(this).val();
+        // SMALL UI HELPERS
+        function showBpToast(message, type = 'success') {
+            // Reuse your existing toast area (bpToast) if present
+            try {
+                if (typeof showPublicToast === 'function') { showPublicToast(message, type); return; }
+            } catch (e) { /* ignore */ }
 
-        $.get("/BillingPharmacy/SearchHistory", { term: query }, function (results) {
+            const el = document.getElementById('bpToastMsg');
+            if (el) {
+                el.textContent = message;
+                const toastEl = document.getElementById('bpToast');
+                if (toastEl) new bootstrap.Toast(toastEl).show();
+            } else {
+                alert(message);
+            }
+        }
 
-            let html = "";
-            results.forEach(r => {
-                html += `<option value="${r}">`;
+        // -------------------------------
+        // AUTOCOMPLETE SEARCH (datalist)
+        // -------------------------------
+        const $search = $("#searchHistory");
+        const $datalist = $("#historySuggestions");
+
+        const fetchSuggestions = debounce(function () {
+            const term = ($search.val() || "").trim();
+            if (!term) {
+                $datalist.empty();
+                return;
+            }
+
+            $.getJSON("/BillingPharmacy/SearchHistory", { term: term })
+                .done(function (results) {
+                    $datalist.empty();
+                    if (!Array.isArray(results) || results.length === 0) return;
+                    results.forEach(r => {
+                        // create option elements for datalist
+                        $datalist.append($("<option>").attr("value", r));
+                    });
+                })
+                .fail(function () {
+                    // silent fail
+                    console.error("SearchHistory failed");
+                });
+        }, 250);
+
+        $search.on("input", fetchSuggestions);
+
+        // -------------------------------
+        // APPLY FILTERS
+        // -------------------------------
+        const $from = $("#filterFrom");
+        const $to = $("#filterTo");
+        const $result = $("#historyResult");
+
+        function showLoading() {
+            $result.html('<div class="text-center p-4 text-muted">Loading…</div>');
+        }
+
+        function applyHistoryFilter() {
+            // read values
+            const start = ($from.val() || "").trim();
+            const end = ($to.val() || "").trim();
+            const search = ($search.val() || "").trim();
+
+            // validate dates
+            if (start && end) {
+                const s = new Date(start);
+                const e = new Date(end);
+                if (s > e) {
+                    showBpToast("Invalid date range: 'From' must be before or equal to 'To'.", "error");
+                    return;
+                }
+            }
+
+            showLoading();
+
+            $.ajax({
+                url: "/BillingPharmacy/FilterHistory",
+                method: "POST",
+                data: {
+                    startDate: start,
+                    endDate: end,
+                    search: search
+                }
+            })
+            .done(function (html) {
+                // server returns rendered partial HTML
+                $result.html(html);
+            })
+            .fail(function (xhr) {
+                console.error("FilterHistory error", xhr);
+                showBpToast("Unable to apply filter. Please try again.", "error");
+                $result.html('<div class="text-center p-4 text-danger">Error loading history.</div>');
             });
+        }
 
-            $("#historySuggestions").html(html);
+        // wire apply button
+        window.applyHistoryFilter = applyHistoryFilter;
+
+        // -------------------------------
+        // EXPORT (include current filters)
+        // -------------------------------
+        window.exportExcel = function () {
+            const start = encodeURIComponent($from.val() || "");
+            const end = encodeURIComponent($to.val() || "");
+            const search = encodeURIComponent($search.val() || "");
+            // Redirect to ExportHistoryExcel with querystring so server can re-apply filter
+            window.location.href = `/BillingPharmacy/ExportHistoryExcel?startDate=${start}&endDate=${end}&search=${search}`;
+        };
+
+        // initial wiring for the Apply button (if you use inline onclick it's already fine)
+        // but we protect against double submissions: disable while request in-flight
+        $(document).on('click', 'button[onclick="applyHistoryFilter()"]', function (e) {
+            const $btn = $(this);
+            $btn.prop('disabled', true);
+            Promise.resolve().then(() => {
+                applyHistoryFilter();
+                setTimeout(() => $btn.prop('disabled', false), 800);
+            });
         });
-    });
 
-
-    // -------------------------------
-    // APPLY FILTERS
-    // -------------------------------
-    function applyHistoryFilter() {
-
-        $.post("/BillingPharmacy/FilterHistory", {
-            startDate: $("#filterFrom").val(),
-            endDate: $("#filterTo").val(),
-            search: $("#searchHistory").val()
-        }, function (html) {
-
-            $("#historyResult").html(html);
-
-        });
-
-    }
-
-
-    // -------------------------------
-    // EXPORT BUTTONS
-    // -------------------------------
-    function exportExcel() {
-        window.location.href = "/BillingPharmacy/ExportHistoryExcel";
-    }
-
-    function exportPDF() {
-        window.location.href = "/BillingPharmacy/ExportHistoryPDF";
-    }
-
+    })();
 </script>

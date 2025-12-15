@@ -85,11 +85,11 @@
 
                                 <div class="text-muted small">
                                     @a.ScheduleDateOld?.ToString("MMM dd, yyyy")
-                                    —
+                                    
                                     @(
                                                                 a.Slot != null
                                                                 ? $"{a.Slot.StartTime:hh\\:mm} - {a.Slot.EndTime:hh\\:mm}"
-                                                                : "No Slot Selected"
+                                                                : ""
                                                                 )
                                 </div>
                             </div>

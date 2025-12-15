@@ -19,54 +19,51 @@ namespace PetClinicSystem.Controllers
 
         public IActionResult Index()
         {
-            int userId = HttpContext.Session.GetInt32("UserId") ?? 0;
-
-            if (userId == 0)
+            int? userId = HttpContext.Session.GetInt32("UserId");
+            if (userId == null)
                 return RedirectToAction("Index", "Home");
 
-            // ============================
-            // PETS OWNED BY CLIENT
-            // ============================
+            // Get the REAL OwnerId linked to this logged-in Account
+            int? ownerId = _db.Owners
+                .Where(o => o.AccountId == userId)
+                .Select(o => o.OwnerId)
+                .FirstOrDefault();
+
+            if (ownerId == null)
+                return View(new ClientRecordsViewModel());
+
+            // PETS
             var pets = _db.Pets
                 .Include(p => p.Owner)
-                .Where(p => p.OwnerId == userId)
+                .Where(p => p.OwnerId == ownerId)
                 .ToList();
 
-            // ============================
-            // MEDICAL RECORDS
-            // ============================
+            // MEDICAL
             var medical = _db.MedicalRecords
                 .Include(m => m.Pet)
                 .Include(m => m.Staff)
                 .Include(m => m.Prescription)
                 .Include(m => m.Vaccination)
-                .Where(m => m.Pet.OwnerId == userId)
+                .Where(m => m.Pet.OwnerId == ownerId)
                 .OrderByDescending(m => m.Date)
                 .ToList();
 
-            // ============================
             // PRESCRIPTIONS
-            // ============================
             var prescriptions = _db.Prescriptions
                 .Include(p => p.Pet)
                 .Include(p => p.Staff)
-                .Where(p => p.Pet.OwnerId == userId)
+                .Where(p => p.Pet.OwnerId == ownerId)
                 .OrderByDescending(p => p.Date)
                 .ToList();
 
-            // ============================
             // VACCINATIONS
-            // ============================
             var vaccinations = _db.Vaccinations
                 .Include(v => v.Pet)
                 .Include(v => v.Staff)
-                .Where(v => v.Pet.OwnerId == userId)
+                .Where(v => v.Pet.OwnerId == ownerId)
                 .OrderByDescending(v => v.DateGiven)
                 .ToList();
 
-            // ============================
-            // BUILD VIEW MODEL
-            // ============================
             var model = new ClientRecordsViewModel
             {
                 Pets = pets,
@@ -76,8 +73,8 @@ namespace PetClinicSystem.Controllers
             };
 
             ViewBag.ActiveMenu = "Records";
-
             return View(model);
         }
+
     }
 }

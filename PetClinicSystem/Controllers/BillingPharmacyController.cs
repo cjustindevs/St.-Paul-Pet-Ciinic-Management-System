@@ -21,6 +21,37 @@ namespace PetClinicSystem.Controllers
             _db = db;
         }
 
+
+
+        private (bool ok, string error, List<string> warnings) ValidateDrugUse(int drugId, int quantityNeeded)
+        {
+            var d = _db.Drugs.FirstOrDefault(x => x.DrugId == drugId);
+            var warnings = new List<string>();
+
+            if (d == null)
+                return (false, "Drug not found.", warnings);
+
+            // BLOCKERS
+            if (d.ExpiryDate < DateTime.Today)
+                return (false, $"{d.DrugName} is EXPIRED and cannot be dispensed.", warnings);
+
+            if (d.Quantity <= 0)
+                return (false, $"{d.DrugName} is out of stock.", warnings);
+
+            if (quantityNeeded > d.Quantity)
+                return (false, $"Only {d.Quantity} unit(s) of {d.DrugName} remain.", warnings);
+
+            // WARNINGS
+            if (d.ExpiryDate <= DateTime.Today.AddDays(30))
+                warnings.Add($"{d.DrugName} is expiring soon.");
+
+            if (d.Quantity <= d.MinimumStock)
+                warnings.Add($"{d.DrugName} is low on stock.");
+
+            return (true, "", warnings);
+        }
+
+
         // ============================================================
         // MAIN PAGE (POS + TABS)
         // ============================================================
@@ -241,7 +272,8 @@ namespace PetClinicSystem.Controllers
             ws.Cell(1, 2).Value = "Pet";
             ws.Cell(1, 3).Value = "Owner";
             ws.Cell(1, 4).Value = "Staff";
-            ws.Cell(1, 5).Value = "Total";
+            ws.Cell(1, 5).Value = "BillingDate";
+            ws.Cell(1, 6).Value = "Total";
 
             int row = 2;
             foreach (var b in data)
@@ -250,7 +282,8 @@ namespace PetClinicSystem.Controllers
                 ws.Cell(row, 2).Value = b.Pet.Name;
                 ws.Cell(row, 3).Value = b.Pet.Owner.FullName;
                 ws.Cell(row, 4).Value = b.Staff.FullName;
-                ws.Cell(row, 5).Value = b.Total;
+                ws.Cell(row, 5).Value = b.BillingDate;
+                ws.Cell(row, 6).Value = b.Total;
                 row++;
             }
 
@@ -309,35 +342,43 @@ namespace PetClinicSystem.Controllers
         public IActionResult CreatePrescription(Prescription model)
         {
             if (!ModelState.IsValid)
-            {
                 return BadRequest("Invalid prescription data.");
-            }
 
-            using var transaction = _db.Database.BeginTransaction();
+            using var tx = _db.Database.BeginTransaction();
 
             try
             {
-                // Save prescription
-                _db.Prescriptions.Add(model);
-                _db.SaveChanges();
+                Drug drug = null;
 
-                // Reduce drug stock if used
-                if (model.SelectedDrugId.HasValue &&
-                    model.DispensedQuantity.HasValue &&
-                    model.DispensedQuantity.Value > 0)
+                // ==========================
+                // DRUG VALIDATION
+                // ==========================
+                if (model.SelectedDrugId.HasValue && model.DispensedQuantity.HasValue)
                 {
-                    var drug = _db.Drugs.FirstOrDefault(d => d.DrugId == model.SelectedDrugId.Value);
-                    if (drug == null)
-                        return BadRequest("Drug not found.");
+                    var result = ValidateDrugUse(model.SelectedDrugId.Value, model.DispensedQuantity.Value);
 
-                    if (model.DispensedQuantity.Value > drug.Quantity)
-                        return BadRequest($"Insufficient stock for {drug.DrugName}");
+                    if (!result.ok)
+                        return BadRequest(result.error);
 
+                    // Add warnings to headers for UI to read
+                    foreach (var w in result.warnings)
+                        Response.Headers.Append("X-Drug-Warning", w);
+
+                    // Reduce stock
+                    drug = _db.Drugs.Find(model.SelectedDrugId.Value);
                     drug.Quantity -= model.DispensedQuantity.Value;
                     _db.SaveChanges();
                 }
 
-                // Auto-generate medical record
+                // ==========================
+                // SAVE PRESCRIPTION
+                // ==========================
+                _db.Prescriptions.Add(model);
+                _db.SaveChanges();
+
+                // ==========================
+                // AUTO MEDICAL RECORD
+                // ==========================
                 var record = new MedicalRecord
                 {
                     PetId = model.PetId,
@@ -352,16 +393,17 @@ namespace PetClinicSystem.Controllers
                 _db.MedicalRecords.Add(record);
                 _db.SaveChanges();
 
-                transaction.Commit();
+                tx.Commit();
 
                 return Ok(new { message = "Prescription created successfully." });
             }
             catch (Exception ex)
             {
-                transaction.Rollback();
+                tx.Rollback();
                 return StatusCode(500, ex.Message);
             }
         }
+
 
         // ============================================================
         // PRESCRIPTION — VIEW
@@ -402,14 +444,60 @@ namespace PetClinicSystem.Controllers
             if (!ModelState.IsValid)
                 return BadRequest("Invalid data.");
 
+            using var tx = _db.Database.BeginTransaction();
+
             try
             {
+                var existing = _db.Prescriptions
+                    .AsNoTracking()
+                    .FirstOrDefault(p => p.PrescriptionId == model.PrescriptionId);
+
+                if (existing == null)
+                    return BadRequest("Prescription not found.");
+
+                // ==========================
+                // RESTORE OLD STOCK
+                // ==========================
+                if (existing.SelectedDrugId.HasValue && existing.DispensedQuantity.HasValue)
+                {
+                    var oldDrug = _db.Drugs.Find(existing.SelectedDrugId.Value);
+                    if (oldDrug != null)
+                    {
+                        oldDrug.Quantity += existing.DispensedQuantity.Value;
+                        _db.SaveChanges();
+                    }
+                }
+
+                // ==========================
+                // VALIDATE NEW DRUG CHOICE
+                // ==========================
+                if (model.SelectedDrugId.HasValue && model.DispensedQuantity.HasValue)
+                {
+                    var result = ValidateDrugUse(model.SelectedDrugId.Value, model.DispensedQuantity.Value);
+
+                    if (!result.ok)
+                        return BadRequest(result.error);
+
+                    // Warning headers
+                    foreach (var w in result.warnings)
+                        Response.Headers.Append("X-Drug-Warning", w);
+
+                    // Subtract new quantity
+                    var drug = _db.Drugs.Find(model.SelectedDrugId.Value);
+                    drug.Quantity -= model.DispensedQuantity.Value;
+                    _db.SaveChanges();
+                }
+
+                // ==========================
+                // UPDATE PRESCRIPTION
+                // ==========================
                 _db.Prescriptions.Update(model);
                 _db.SaveChanges();
 
-                var record = _db.MedicalRecords
-                    .FirstOrDefault(r => r.PrescriptionId == model.PrescriptionId);
-
+                // ==========================
+                // UPDATE MEDICAL RECORD
+                // ==========================
+                var record = _db.MedicalRecords.FirstOrDefault(r => r.PrescriptionId == model.PrescriptionId);
                 if (record != null)
                 {
                     record.PetId = model.PetId;
@@ -418,18 +506,20 @@ namespace PetClinicSystem.Controllers
                     record.Description = $"Prescription for {model.Medication}";
                     record.Diagnosis = string.IsNullOrWhiteSpace(model.Notes) ? "Medication prescribed" : model.Notes;
                     record.Treatment = $"{model.Medication} — {model.Dosage}; {model.Frequency}; {model.Duration}";
-
-                    _db.Update(record);
                     _db.SaveChanges();
                 }
 
-                return Ok(new { message = "Prescription updated." });
+                tx.Commit();
+
+                return Ok(new { message = "Prescription updated successfully." });
             }
             catch (Exception ex)
             {
+                tx.Rollback();
                 return StatusCode(500, ex.Message);
             }
         }
+
 
         // ============================================================
         // PRESCRIPTION — DELETE
@@ -483,14 +573,21 @@ namespace PetClinicSystem.Controllers
             if (!ModelState.IsValid)
                 return BadRequest("Invalid data.");
 
+            // Ensure DateAdded has a value
             if (!model.DateAdded.HasValue)
                 model.DateAdded = DateTime.Now;
+
+            // Minimum stock must never be zero
+            if (model.MinimumStock <= 0)
+                model.MinimumStock = 10;
 
             _db.Drugs.Add(model);
             _db.SaveChanges();
 
             return Ok(new { message = "Drug created successfully." });
         }
+
+
 
         [HttpGet]
         public IActionResult EditDrug(int id)
@@ -510,18 +607,23 @@ namespace PetClinicSystem.Controllers
             var drug = _db.Drugs.FirstOrDefault(d => d.DrugId == model.DrugId);
             if (drug == null) return NotFound();
 
+            // Editable fields
             drug.DrugName = model.DrugName;
-            drug.DosageType = model.DosageType;
             drug.Quantity = model.Quantity;
             drug.UnitPrice = model.UnitPrice;
-            drug.BasePrice = model.BasePrice;
-            drug.ExpiryDate = model.ExpiryDate;
             drug.RestockNotes = model.RestockNotes;
+
+            // Editable minimum stock
+            drug.MinimumStock = model.MinimumStock <= 0 ? 10 : model.MinimumStock;
+
+            // Non-editable fields (locked in UI)
+            // BasePrice, DosageType, DateAdded, ExpiryDate remain unchanged
 
             _db.SaveChanges();
 
             return Ok(new { message = "Drug updated successfully." });
         }
+
 
         [HttpGet]
         public IActionResult DeleteDrug(int id)
@@ -558,6 +660,21 @@ namespace PetClinicSystem.Controllers
 
             return PartialView("_Vaccinations", list);
         }
+
+        [HttpGet]
+        public IActionResult ViewVaccination(int id)
+        {
+            var vacc = _db.Vaccinations
+                .Include(v => v.Pet).ThenInclude(o => o.Owner)
+                .Include(v => v.Staff)
+                .FirstOrDefault(v => v.VaccinationId == id);
+
+            if (vacc == null)
+                return NotFound("Vaccination record not found.");
+
+            return PartialView("_Modal_ViewVaccination", vacc);
+        }
+
 
         [HttpGet]
         public IActionResult CreateVaccination()

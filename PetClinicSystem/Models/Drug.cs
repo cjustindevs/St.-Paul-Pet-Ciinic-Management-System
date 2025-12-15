@@ -19,6 +19,10 @@ namespace PetClinicSystem.Models
         [Range(0, int.MaxValue)]
         public int Quantity { get; set; }
 
+        [Column("minimum_stock")]
+        [Range(0, int.MaxValue)]
+        public int MinimumStock { get; set; } = 10;   // ⭐ NEW
+
         [Column("expiration_date")]
         public DateTime ExpiryDate { get; set; }
 
@@ -29,7 +33,6 @@ namespace PetClinicSystem.Models
         [Column("dosage_type")]
         public string DosageType { get; set; } = string.Empty;
 
-        // NEW COLUMNS
         [Column("base_price")]
         public decimal? BasePrice { get; set; }
 
@@ -38,5 +41,22 @@ namespace PetClinicSystem.Models
 
         [Column("date_added")]
         public DateTime? DateAdded { get; set; }
+
+
+        // ===============================
+        // Computed Status (NOT Mapped)
+        // ===============================
+
+        [NotMapped]
+        public bool IsLowStock => Quantity <= MinimumStock;
+
+        [NotMapped]
+        public bool IsOutOfStock => Quantity == 0;
+
+        [NotMapped]
+        public bool IsExpired => ExpiryDate < DateTime.Today;
+
+        [NotMapped]
+        public bool IsExpiringSoon => ExpiryDate <= DateTime.Today.AddDays(30);
     }
 }

@@ -19,15 +19,15 @@
         <div class="row g-3">
 
             <div class="col-md-6">
-                <label class="form-label fw-semibold">Patient</label>
+                <label class="form-label fw-semibold">Pet</label>
                 <select name="PetId" class="form-select" required>
-                    <option value="">Select patient...</option>
+                    <option value="">Select pet...</option>
                     @if (pets != null)
                     {
                         foreach (var p in pets)
                         {
                             <option value="@p.PetId">
-                                @p.Name (@p.Owner.FullName)
+                                @p.Name - @p.PetCode (@p.Owner.FullName)
                             </option>
                         }
                     }

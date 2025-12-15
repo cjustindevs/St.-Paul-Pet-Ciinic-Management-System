@@ -3289,11 +3289,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\CJ LUMANGLAS\\Documents\\C#\\PetClinicSystem - Completed Backup\\PetClinicSystem\\PetClinicSystem\\PetClinicSystem.csproj",
+      "projectUniqueName": "C:\\Users\\CJ LUMANGLAS\\Documents\\C#\\PetClinicSystem - Completed Functions in Clinic Services\\PetClinicSystem - Completed Backup\\PetClinicSystem\\PetClinicSystem\\PetClinicSystem.csproj",
       "projectName": "PetClinicSystem",
-      "projectPath": "C:\\Users\\CJ LUMANGLAS\\Documents\\C#\\PetClinicSystem - Completed Backup\\PetClinicSystem\\PetClinicSystem\\PetClinicSystem.csproj",
+      "projectPath": "C:\\Users\\CJ LUMANGLAS\\Documents\\C#\\PetClinicSystem - Completed Functions in Clinic Services\\PetClinicSystem - Completed Backup\\PetClinicSystem\\PetClinicSystem\\PetClinicSystem.csproj",
       "packagesPath": "C:\\Users\\CJ LUMANGLAS\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\CJ LUMANGLAS\\Documents\\C#\\PetClinicSystem - Completed Backup\\PetClinicSystem\\PetClinicSystem\\obj\\",
+      "outputPath": "C:\\Users\\CJ LUMANGLAS\\Documents\\C#\\PetClinicSystem - Completed Functions in Clinic Services\\PetClinicSystem - Completed Backup\\PetClinicSystem\\PetClinicSystem\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
