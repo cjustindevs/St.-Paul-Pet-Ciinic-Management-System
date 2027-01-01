@@ -1,6 +1,8 @@
 # St. Paul Pet Clinic Management System
 
-A web system for a veterinary clinic. It keeps the records of pets and their owners, and covers a visit from the appointment to the bill.
+## About
+
+A web system for a veterinary clinic. It keeps the records of pets and their owners, and covers a visit from the appointment to the bill. Administrators, staff and clients each have their own pages.
 
 ## Features
 
@@ -9,7 +11,6 @@ A web system for a veterinary clinic. It keeps the records of pets and their own
 - **Medical records:** visits, vaccinations and prescriptions, with archive and restore
 - **Billing and pharmacy:** services, medicines, receipts and billing history
 - **Exports:** billing history to Excel, vaccination records to PDF
-- **Accounts:** separate pages for administrators, staff and clients
 
 ## Built with
 
